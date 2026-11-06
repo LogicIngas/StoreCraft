@@ -341,10 +341,17 @@ The application is fully deployed and live. You can test every feature without a
 
 ## 📸 Screenshots
 
-<img width="1907" height="995" alt="image" src="https://github.com/user-attachments/assets/a065b26f-660b-4fb7-802d-dcfcc40fce60" />
+### 🗂️ Database ERD (Physical Data Model)
+<div align="center">
+  <img src="Product%20Catalog%20Data%20Model-2026-11-06-211653.png" alt="StoreCraft Product Catalog Data Model ERD" width="100%" />
+</div>
 
+<br />
 
----
+### 🖥️ Live Application Preview
+<div align="center">
+  <img width="1907" height="995" alt="StoreCraft Live App" src="https://github.com/user-attachments/assets/a065b26f-660b-4fb7-802d-dcfcc40fce60" />
+</div>---
 
 ## 🤝 Contributing
 
