@@ -36,13 +36,13 @@ FROM maven:3.9-eclipse-temurin-17 AS backend-build
 WORKDIR /build
 
 # Copying the POM alone first keeps the dependency layer cached across source edits.
-COPY StoreCraft/Store_Craft/pom.xml ./
+COPY StoreCraft/Store_Craft/backend/pom.xml ./
 
 # Resolve dependencies in their own layer for better caching. Failure is not
 # fatal because the package step below fetches anything still missing.
 RUN mvn -B -q dependency:go-offline || true
 
-COPY StoreCraft/Store_Craft/src ./src
+COPY StoreCraft/Store_Craft/backend/src ./src
 
 # Normalised to target/app.jar so the runtime COPY does not depend on the
 # project version in pom.xml.

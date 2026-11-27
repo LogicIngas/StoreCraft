@@ -164,7 +164,7 @@ cd StoreCraft/StoreCraft/Store_Craft
 
 #### a) Create the backend environment file
 
-Create a file called `.env` in `StoreCraft/Store_Craft/`:
+Create a file called `.env` in the `Store_Craft` project root:
 
 ```env
 # Supabase PostgreSQL (Transaction Pooler)
@@ -198,8 +198,10 @@ APP_BASE_URL=http://localhost:5173
 #### b) Run the backend
 
 ```bash
+cd backend
+
 # On Windows
-.\mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
 
 # On macOS / Linux
 ./mvnw spring-boot:run

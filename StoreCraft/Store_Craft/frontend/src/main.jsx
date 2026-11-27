@@ -13,7 +13,7 @@ window.fetch = async (...args) => {
     try {
       const user = JSON.parse(currentUser);
       if (user && user.token) {
-        config = config || {};
+        config = config || {}; 
         const headers = new Headers(config.headers || {});
         headers.set('Authorization', `Inga ${user.token}`);
         config.headers = headers;

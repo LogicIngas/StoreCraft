@@ -142,17 +142,23 @@ export default function ClaimCouponButton({ product, currentUser }) {
         });
         if (cErr) throw cErr;
 
-        // Insert into product_coupons table
-        const { error: pcErr } = await supabase.from('product_coupons').insert({
-          claim_id: crypto.randomUUID(),
-          product_id: product.productId,
-          coupon_id: couponId,
-          user_id: currentUser?.userId || null,
-          email: cleanEmail,
-          status: 'claimed',
-          claimed_at: nowIso,
-        });
-        if (pcErr) throw pcErr;
+        // Insert into product_coupons table (optional sync — non-fatal for local products)
+        try {
+          const { error: pcErr } = await supabase.from('product_coupons').insert({
+            claim_id: crypto.randomUUID(),
+            product_id: product.productId,
+            coupon_id: couponId,
+            user_id: currentUser?.userId || null,
+            email: cleanEmail,
+            status: 'claimed',
+            claimed_at: nowIso,
+          });
+          if (pcErr) {
+            console.warn('Supabase product_coupons sync skipped (local MySQL product):', pcErr.message);
+          }
+        } catch (syncErr) {
+          console.warn('Supabase product_coupons sync skipped:', syncErr);
+        }
 
         // Insert into notifications table
         if (currentUser?.userId) {

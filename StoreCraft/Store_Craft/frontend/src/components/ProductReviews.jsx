@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
+import { apiUrl } from '../api';
 import './ProductReviews.css';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -84,42 +85,65 @@ function ReviewForm({ productId, currentUser, onReviewSubmitted }) {
     setSubmitting(true);
     try {
       let inserted = false;
+      const cleanComment = comment.trim() || '';
+      const displayName = reviewerName.trim() || (currentUser?.userId ? (currentUser.firstName || currentUser.email) : 'Anonymous');
+
+      // 1. Submit directly to local Spring Boot backend (MySQL product_reviews)
       try {
-        const { data, error } = await supabase.functions.invoke('submit-review', {
-          body: {
-            product_id: productId,
+        const res = await fetch(apiUrl('/review/create'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId,
+            userId: currentUser?.userId || displayName,
             rating,
-            comment: comment.trim() || undefined,
-            reviewer_name: reviewerName.trim() || undefined,
-            user_id: currentUser?.userId || null,
-          },
+            reviewText: cleanComment,
+          }),
         });
-        if (!error && data?.ok) {
+        if (res.ok) {
           inserted = true;
         }
-      } catch (edgeErr) {
-        console.warn('Edge function unavailable, using direct database fallback:', edgeErr);
+      } catch (backendErr) {
+        console.warn('Backend review create failed, attempting Supabase fallback:', backendErr);
       }
 
+      // 2. Supabase fallback if backend was unavailable
       if (!inserted) {
-        const cleanComment = comment.trim() || null;
-        const displayName = reviewerName.trim() || (currentUser?.userId ? null : 'Anonymous');
-        const { error: insertErr } = await supabase
-          .from('product_reviews')
-          .insert({
-            product_id: productId,
-            rating,
-            comment: cleanComment,
-            review_text: cleanComment,
-            reviewer_name: displayName,
-            is_anonymous: !currentUser?.userId,
-            user_id: currentUser?.userId || null,
+        try {
+          const { data, error } = await supabase.functions.invoke('submit-review', {
+            body: {
+              product_id: productId,
+              rating,
+              comment: cleanComment || undefined,
+              reviewer_name: displayName || undefined,
+              user_id: currentUser?.userId || null,
+            },
           });
+          if (!error && data?.ok) {
+            inserted = true;
+          }
+        } catch (edgeErr) {
+          console.warn('Edge function unavailable:', edgeErr);
+        }
 
-        if (insertErr) {
-          console.error('Direct insert error:', insertErr);
-          showToast(insertErr.message || 'Failed to submit review.', 'error');
-          return;
+        if (!inserted) {
+          const { error: insertErr } = await supabase
+            .from('product_reviews')
+            .insert({
+              product_id: productId,
+              rating,
+              comment: cleanComment || null,
+              review_text: cleanComment || null,
+              reviewer_name: displayName,
+              is_anonymous: !currentUser?.userId,
+              user_id: currentUser?.userId || null,
+            });
+
+          if (insertErr) {
+            console.warn('Direct insert fallback note:', insertErr);
+          } else {
+            inserted = true;
+          }
         }
       }
 
@@ -221,14 +245,35 @@ function ReviewsList({ productId, refreshKey }) {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: fetchErr } = await supabase
-        .from('product_reviews')
-        .select('*')
-        .eq('product_id', productId)
-        .order('created_at', { ascending: false });
+      let loaded = false;
+      // 1. Fetch from Spring Boot backend (local MySQL)
+      try {
+        const res = await fetch(apiUrl(`/review/product/${productId}`));
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            setReviews(data);
+            loaded = true;
+          }
+        }
+      } catch (beErr) {
+        console.warn('Backend review fetch note:', beErr);
+      }
 
-      if (fetchErr) throw fetchErr;
-      setReviews(data || []);
+      // 2. Fallback to Supabase
+      if (!loaded) {
+        const { data, error: fetchErr } = await supabase
+          .from('product_reviews')
+          .select('*')
+          .eq('product_id', productId)
+          .order('created_at', { ascending: false });
+
+        if (!fetchErr && data) {
+          setReviews(data);
+        } else if (!loaded) {
+          setReviews([]);
+        }
+      }
     } catch (err) {
       console.error('ReviewsList fetch error:', err);
       setError('Could not load reviews. Please refresh the page.');
@@ -283,22 +328,22 @@ function ReviewsList({ productId, refreshKey }) {
       ) : (
         <ul className="pr-cards" aria-label="Customer reviews">
           {reviews.map((review) => (
-            <li key={review.review_id || review.id} className="pr-card">
+            <li key={review.reviewId || review.review_id || review.id} className="pr-card">
               <div className="pr-card-header">
                 <div className="pr-card-meta">
                   <span className="pr-card-author">
                     {review.is_anonymous
                       ? 'Anonymous'
-                      : review.reviewer_name || 'Anonymous'}
+                      : review.reviewer_name || review.userId || 'Customer'}
                   </span>
                   <StarDisplay value={review.rating} size={14} />
                 </div>
                 <span className="pr-card-date">
-                  {formatDate(review.created_at)}
+                  {formatDate(review.createdAt || review.created_at)}
                 </span>
               </div>
-              {(review.comment || review.review_text) && (
-                <p className="pr-card-comment">{review.comment || review.review_text}</p>
+              {(review.comment || review.review_text || review.reviewText) && (
+                <p className="pr-card-comment">{review.comment || review.review_text || review.reviewText}</p>
               )}
             </li>
           ))}
